@@ -235,6 +235,15 @@ async function claimQuest(q){
   }
   catch(e){ toast("Couldn't claim: " + econError(e)); }
 }
+// Owner: take Sparks away (never below 0). Raises "spent" so their balance (earned - spent) goes down.
+async function removeSparks(uid, n){
+  try{ const snap = await getDoc(doc(db, "wallet", uid)); const w = snap.exists() ? snap.data() : {};
+    const have = Math.max(0, (w.earned || 0) - (w.spent || 0)), take = Math.min(n, have);
+    if (!take){ toast(nickOf(uid) + " has no Sparks to remove"); return; }
+    await updateDoc(doc(db, "wallet", uid), {spent:(w.spent || 0) + take});
+    toast("Removed " + take.toLocaleString() + " Sparks from " + nickOf(uid)); }
+  catch(e){ toast("Couldn't remove: " + errMsg(e)); }
+}
 async function giveSparks(uid, n){ const w = wal(uid);
   try{ await setDoc(doc(db, "wallet", uid), Object.assign({}, EMPTY_WALLET, S.wallets[uid] || {}, {earned:(w.earned || 0) + n})); toast("Gave " + n + " Sparks to " + nickOf(uid)); }
   catch(e){ toast("Couldn't give Sparks: " + errMsg(e)); } }

@@ -2264,6 +2264,9 @@ function grantModal(uid){
       return h("button",{class:"spb" + (on ? " on" : ""), title:(on ? "Remove " : "Give ") + b.name, onclick:async () => { await setSpecial(uid, b.id, !on); close(); }}, el, h("small",{text:b.name})); }));
     m.append(list, h("label",{class:"f",text:"Special badges (click to give or remove)"}), sb, h("label",{class:"f",text:"Give Sparks (" + sparks(uid).toLocaleString() + " now)"}),
       h("div",{class:"row"}, [100, 500, 1000, 5000].map(n => h("button",{class:"btn small ghost", onclick:async () => { await giveSparks(uid, n); close(); }}, "+" + n.toLocaleString()))),
+      h("label",{class:"f",text:"Remove Sparks"}),
+      h("div",{class:"row"}, [100, 500, 1000, 5000].map(n => h("button",{class:"btn small ghost danger", onclick:async () => { await removeSparks(uid, n); close(); }}, "−" + n.toLocaleString())),
+        h("button",{class:"btn small danger", onclick:async () => { await removeSparks(uid, sparks(uid)); close(); }}, "Set to 0")),
       h("div",{class:"foot"}, h("button",{class:"btn ghost",onclick:close},"Close")));
   });
 }
