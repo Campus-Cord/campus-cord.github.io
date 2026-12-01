@@ -122,7 +122,7 @@ await t("can't edit someone else's profile", assertFails(setDoc(doc(as("bob"), "
 
 console.log("Logo");
 await env.withSecurityRulesDisabled(async ctx => { await updateDoc(doc(ctx.firestore(), "config/main"), { designers: ["alice"] }); });
-await t("designer can change the logo", assertSucceeds(updateDoc(doc(as("alice"), "config/main"), { serverIcon: "🎓" })));
+await t("designer can't change the logo directly", assertFails(updateDoc(doc(as("alice"), "config/main"), { serverIcon: "🎓" })));
 await t("designer can't change the server name", assertFails(updateDoc(doc(as("alice"), "config/main"), { serverName: "Hacked" })));
 await t("designer can't make themselves a developer", assertFails(updateDoc(doc(as("alice"), "config/main"), { admins: ["dev", "alice"] })));
 await t("designer can't use a huge logo", assertFails(updateDoc(doc(as("alice"), "config/main"), { serverIcon: "A".repeat(20) })));
@@ -286,7 +286,8 @@ await t("regular developer can't delete announcements", assertFails(deleteDoc(do
 await t("head dev can rename announcements", assertSucceeds(updateDoc(doc(as("head"), "rooms/news"), { topic: "Big news" })));
 await t("head dev sees helpers' changes", assertSucceeds(getDoc(doc(as("head"), "devSubs/h1"))));
 await t("regular developer can't see others' changes", assertFails(getDoc(doc(as("dev"), "devSubs/h2"))));
-await t("head dev approves a change", assertSucceeds(updateDoc(doc(as("head"), "devSubs/h1"), { status: "approved", decidedAt: Date.now() })));
+await t("head dev can't approve a change (only Massimo)", assertFails(updateDoc(doc(as("head"), "devSubs/h1"), { status: "approved", decidedAt: Date.now() })));
+await t("owner approves a change", assertSucceeds(updateDoc(doc(as("owner"), "devSubs/h1"), { status: "approved", decidedAt: Date.now() })));
 await t("head dev can't approve a change that touches Sparks", assertFails(updateDoc(doc(as("head"), "devSubs/h2"), { status: "approved", decidedAt: Date.now() })));
 await t("regular developer can't approve", assertFails(updateDoc(doc(as("dev"), "devSubs/h2"), { status: "rejecting", decidedAt: Date.now() })));
 await t("head dev can't make someone a developer", assertFails(updateDoc(doc(as("head"), "config/main"), { admins: ["dev", "head", "bob"], "devUntil.bob": Date.now() + 3600000 })));
@@ -368,6 +369,7 @@ await env.withSecurityRulesDisabled(async ctx => {
 await t("co-owner bans a member", assertSucceeds(updateDoc(doc(as("co"), "config/main"), { banned: ["bob"] })));
 await t("co-owner unbans", assertSucceeds(updateDoc(doc(as("co"), "config/main"), { banned: [] })));
 await t("co-owner changes the invite settings and name", assertSucceeds(updateDoc(doc(as("co"), "config/main"), { serverName: "CC" })));
+await t("co-owner can't change the look directly", assertFails(updateDoc(doc(as("co"), "config/main"), { accent: "#000000" })));
 await t("co-owner can't ban the owner", assertFails(updateDoc(doc(as("co"), "config/main"), { banned: ["owner"] })));
 await t("co-owner can't time out the owner", assertFails(updateDoc(doc(as("co"), "config/main"), { timeouts: { owner: Date.now() + 60000 } })));
 await t("co-owner can't make more co-owners", assertFails(updateDoc(doc(as("co"), "config/main"), { coOwners: ["co", "bob"] })));
@@ -403,9 +405,12 @@ await env.withSecurityRulesDisabled(async ctx => {
   await setDoc(doc(db, "config/main"), { designers: ["des"] }, { merge: true });
   await setDoc(doc(db, "members/des"), { nick: "des", color: "#fff", joinedAt: now, lastSeen: now, code: "TEST" });
 });
-await t("designer changes the logo and main color", assertSucceeds(updateDoc(doc(as("des"), "config/main"), { serverIcon: "CC", accent: "#ff3d9a" })));
-await t("designer resets the main color", assertSucceeds(updateDoc(doc(as("des"), "config/main"), { accent: "" })));
-await t("main color must be a real color", assertFails(updateDoc(doc(as("des"), "config/main"), { accent: "red; background:url(x)" })));
+await t("designer can't change the look directly", assertFails(updateDoc(doc(as("des"), "config/main"), { serverIcon: "CC", accent: "#ff3d9a" })));
+await t("designer requests a new look", assertSucceeds(updateDoc(doc(as("des"), "config/main"), { lookReq: { serverIcon: "CC", accent: "#ff3d9a", by: "des", at: Date.now() } })));
+await t("look request can't pretend to be from someone else", assertFails(updateDoc(doc(as("des"), "config/main"), { lookReq: { serverIcon: "CC", accent: "#ff3d9a", by: "owner", at: Date.now() } })));
+await t("owner approves the look", assertSucceeds(updateDoc(doc(as("owner"), "config/main"), { serverIcon: "CC", accent: "#ff3d9a", lookReq: deleteField() })));
+
+await t("main color must be a real color", assertFails(updateDoc(doc(as("des"), "config/main"), { lookReq: { serverIcon: "CC", accent: "red; background:url(x)", by: "des", at: Date.now() } })));
 await t("designer can't rename the server", assertFails(updateDoc(doc(as("des"), "config/main"), { serverName: "Hacked" })));
 await t("designer can't ban people", assertFails(updateDoc(doc(as("des"), "config/main"), { banned: ["bob"] })));
 await t("designer sends a design change", assertSucceeds(setDoc(doc(as("des"), "devSubs/ds1"), { uid: "des", nick: "des", title: "Blue buttons", answer: "x", ts: now, status: "new" })));

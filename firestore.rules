@@ -48,7 +48,7 @@ service cloud.firestore {
       allow update: if isRealOwner() && request.resource.data.ownerUid == resource.data.ownerUid;
       // Co-owners: anything here except the owner, who the co-owners are, and banning/timing out the owner or a co-owner.
       allow update: if isCoOwner() && request.resource.data.ownerUid == resource.data.ownerUid
-        && !changed().hasAny(['coOwners'])
+        && !changed().hasAny(['coOwners', 'serverIcon', 'accent'])
         && !request.resource.data.get('banned', []).hasAny([resource.data.ownerUid].concat(resource.data.get('coOwners', [])))
         && !request.resource.data.get('timeouts', {}).keys().hasAny([resource.data.ownerUid].concat(resource.data.get('coOwners', [])));
       // Developers can only kick/unban/time out, never the owner or another developer.
@@ -69,12 +69,14 @@ service cloud.firestore {
         && request.resource.data.get('admins', []) is list
         && request.resource.data.get('admins', []).hasAll(resource.data.get('headDevs', []))
         && !request.resource.data.get('devUntil', {}).diff(resource.data.get('devUntil', {})).affectedKeys().hasAny(resource.data.get('headDevs', []));
-      // Designers can change the server's look: the logo (serverIcon) and the main color (accent).
-      allow update: if isDesigner()
-        && changed().hasOnly(['serverIcon', 'accent'])
-        && request.resource.data.get('serverIcon', 'CC') is string
-        && request.resource.data.get('serverIcon', 'CC').size() >= 1 && request.resource.data.get('serverIcon', 'CC').size() <= 16
-        && (request.resource.data.get('accent', '') == '' || request.resource.data.get('accent', '').matches('^#[0-9a-fA-F]{6}$'));
+      // Designers can only REQUEST a new look (logo + main color). The real owner approves it before anything changes.
+      allow update: if isDesigner() && !isOwner()
+        && changed().hasOnly(['lookReq'])
+        && request.resource.data.lookReq.keys().hasOnly(['serverIcon', 'accent', 'by', 'at'])
+        && request.resource.data.lookReq.by == request.auth.uid && request.resource.data.lookReq.at is int
+        && request.resource.data.lookReq.serverIcon is string
+        && request.resource.data.lookReq.serverIcon.size() >= 1 && request.resource.data.lookReq.serverIcon.size() <= 16
+        && (request.resource.data.lookReq.accent == '' || request.resource.data.lookReq.accent.matches('^#[0-9a-fA-F]{6}$'));
     }
     // Shop prices + Stripe payment links: everyone reads, only the owner edits.
     match /config/shop {
@@ -162,7 +164,8 @@ service cloud.firestore {
         && request.resource.data.answer is string && request.resource.data.answer.size() <= 300000
         && request.resource.data.ts is int;
       // The owner decides; head developers can too, except changes that touch payments/owner stuff (flags).
-      allow update: if (isOwner() || (isHeadDev() && resource.data.get('flags', []).size() == 0)) && changed().hasOnly(['status', 'decidedAt'])
+      // Only the real owner approves or rejects changes. Everything goes through Massimo.
+      allow update: if isRealOwner() && changed().hasOnly(['status', 'decidedAt'])
         && ((resource.data.status == 'ready' && request.resource.data.status in ['approved', 'rejecting'])
           || (resource.data.status in ['new', 'failed'] && request.resource.data.status == 'rejecting'));
       allow delete: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid
@@ -172,7 +175,7 @@ service cloud.firestore {
     // GitHub Action (service account) does the merge and records the result. Devs can see status.
     match /devApprovals/{n} {
       allow read: if isAdmin();
-      allow create, update: if isOwner()
+      allow create, update: if isRealOwner()
         && request.resource.data.keys().hasOnly(['sha', 'status', 'title', 'by', 'at'])
         && request.resource.data.status in ['queued', 'rejecting']
         && request.resource.data.sha is string && request.resource.data.sha.matches('^[0-9a-f]{40}$')

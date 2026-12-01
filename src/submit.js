@@ -125,7 +125,7 @@ function fullCodeText(){ return "I attached ALL of CampusCord's code. Follow the
 S.subs = [];
 // The owner and head developers see and decide every change (head devs: not ones that touch payments/owner stuff).
 const seesAllSubs = () => isOwner() || isHeadDev(S.uid);
-const canDecide = x => isOwner() || (isHeadDev(S.uid) && !(x.flags && x.flags.length));
+const canDecide = x => isRealOwner();
 function watchSubs(){
   if (S.subsSub || !canUsePanel()) return; S.subsSub = true;
   const q = seesAllSubs() ? collection(db, "devSubs") : query(collection(db, "devSubs"), where("uid", "==", S.uid));
@@ -163,7 +163,7 @@ function subCard(x){
   const st = SUB_STATUS[x.status] || ["•", x.status];
   const card = h("div",{class:"subcard s-" + x.status},
     h("div",{class:"subtop"}, h("b",{text:x.title}), h("span",{class:"note",style:{margin:0},text:(seesAllSubs() ? "from " + (x.nick || "someone") + " · " : "") + fmtDay(x.ts)})),
-    h("div",{class:"subst"}, h("span",{text:st[0]}), h("span",{text: x.status === "ready" && !canDecide(x) ? (seesAllSubs() ? "Passed the tests. It touches payments or owner stuff, so only the owner can approve it." : "Passed the tests. Waiting to be approved.") : st[1]})),
+    h("div",{class:"subst"}, h("span",{text:st[0]}), h("span",{text: x.status === "ready" && !canDecide(x) ? "Passed the tests. Waiting for Massimo to approve it." : st[1]})),
     x.files ? h("div",{class:"note",style:{margin:"2px 0 0"},text:"Changes " + x.files.join(", ")}) : null,
     x.error && x.status !== "pr" && x.status !== "live" ? h("div",{class:"suberr",text:x.error}) : null,
     x.flags && x.flags.length && seesAllSubs() ? h("div",{class:"chalert",text:"⚠️ This touches payments or owner stuff (" + x.flags.join(", ") + "). Look at the code carefully before approving."}) : null);

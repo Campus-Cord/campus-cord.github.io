@@ -89,7 +89,7 @@ function changeCard(c){
     note ? h("p",{class:"chnote",text:note}) : null);
   const btns = h("div",{class:"foot",style:{justifyContent:"flex-start",marginTop:"8px",flexWrap:"wrap"}});
   const done = a && (a.status === "queued" && a.sha === c.sha || a.status === "rejecting");
-  if (isOwner() && !done){
+  if (isRealOwner() && !done){
     const ok = c.light === "green" && !owner.length;
     const ap = h("button",{class:"btn approve", disabled: ok ? null : "", title: ok ? "Put this change live" : owner.length ? "Owner-only files: approve on GitHub" : "Wait for the tests to pass"}, ic("check"), ok ? " Approve & put it live" : c.light === "red" ? " Can't approve: tests failed" : " Waiting for tests…");
     ap.onclick = () => decideChange(c, true, ap);
@@ -205,7 +205,7 @@ function renderDevPage(box){
       h("p",{text: isOwner() ? "Your helpers' changes show up below. Green check = it passed the tests. Press Approve and it's live in a few minutes."
         : designerOnly() ? "Change how CampusCord looks with an AI in 3 steps: colors, layouts, animations. Massimo approves it, then it's live for everyone."
         : "Change CampusCord with an AI in 3 steps. Massimo approves it, then it's live for everyone."}))));
-  if (isDesigner(S.uid) || isOwner()) wrap.append(serverLookEl());
+  if (isDesigner(S.uid) || isRealOwner()) wrap.append(serverLookEl());
   if (isOwner()) wrap.append(subsListEl(), easyPanelEl());
   else wrap.append(easyPanelEl(), subsListEl());
   const adv = h("details",{class:"gwrap advanced"}, h("summary",null, ic("code"), " Advanced: Code Finder and GitHub"));
@@ -214,23 +214,33 @@ function renderDevPage(box){
   box.append(wrap); box.scrollTop = keep;
 }
 
-// Designers (and the owner): change the server's logo and main color live.
+// Designers ask for a new logo/main color; only the real owner can approve it and put it live.
 function serverLookEl(){
-  const c = S.config || {};
-  const logo = h("input",{class:"inp", value:c.serverIcon || "CC", maxlength:"4", style:{width:"90px",textAlign:"center",fontWeight:"800"}});
-  const color = h("input",{type:"color", value:c.accent || "#7c5cff", class:"lookcolor"});
+  const c = S.config || {}, req = c.lookReq;
+  if (isRealOwner()){
+    if (!req) return h("div");
+    const pv = h("div",{class:"lookprev",style:{"--accent": req.accent || "#7c5cff"}}, h("span",{class:"srvic",text:req.serverIcon || "CC"}));
+    return h("div",{class:"gwrap looks lookreq"},
+      h("h4",null, "🎨 Server look request ", h("span",{class:"note",style:{margin:0,fontWeight:400},text:"from " + nickOf(req.by) + " · " + fmtDay(req.at)})),
+      h("div",{class:"lookrow"}, pv, h("div",null, h("div",null, "Logo: ", h("b",{text:req.serverIcon || "CC"})), h("div",null, "Main color: ", h("b",{text:req.accent || "default"}), " ", h("span",{class:"lookdot",style:{background:req.accent || "#7c5cff",display:"inline-block",verticalAlign:"middle"}})))),
+      h("div",{class:"row",style:{justifyContent:"flex-end",gap:"8px",marginTop:"10px"}},
+        h("button",{class:"btn small ghost", onclick:async () => { try{ await updateDoc(doc(db, "config/main"), {lookReq:deleteField()}); toast("Request turned down"); }catch(e){ toast("Couldn't save: " + errMsg(e)); } }}, "Turn down"),
+        h("button",{class:"btn small approve", onclick:async () => { try{ await updateDoc(doc(db, "config/main"), {serverIcon:req.serverIcon || "CC", accent:req.accent || "", lookReq:deleteField()}); toast("New look is live 🎨"); }catch(e){ toast("Couldn't save: " + errMsg(e)); } }}, "Approve & put it live")));
+  }
+  const logo = h("input",{class:"inp", value:(req && req.serverIcon) || c.serverIcon || "CC", maxlength:"4", style:{width:"90px",textAlign:"center",fontWeight:"800"}});
+  const color = h("input",{type:"color", value:(req && req.accent) || c.accent || "#7c5cff", class:"lookcolor"});
   const prev = h("div",{class:"lookprev"}, h("span",{class:"srvic",text:logo.value}));
-  const paint = () => { prev.firstChild.textContent = logo.value || "CC"; prev.style.setProperty("--accent", color.value); document.documentElement.style.setProperty("--accent", prefs.accent || color.value); };
+  const paint = () => { prev.firstChild.textContent = logo.value || "CC"; prev.style.setProperty("--accent", color.value); };
   logo.oninput = color.oninput = paint; paint();
   const PRESETS = ["#7c5cff","#5865f2","#3ba55d","#f04747","#faa61a","#eb459e","#00b0f4","#e67e22"];
   return h("div",{class:"gwrap looks"},
-    h("h4",null, "🎨 Server look ", h("span",{class:"note",style:{margin:0,fontWeight:400},text:"changes it for everyone right away"})),
+    h("h4",null, "🎨 Server look ", h("span",{class:"note",style:{margin:0,fontWeight:400},text:"Massimo approves it before anything changes"})),
+    req ? h("div",{class:"note",style:{margin:"0 0 8px"},text:"⏳ Your request is waiting for Massimo. Sending a new one replaces it."}) : null,
     h("div",{class:"lookrow"}, prev,
       h("div",null, h("label",{class:"f",text:"Logo (up to 4 letters or an emoji)"}), logo),
       h("div",null, h("label",{class:"f",text:"Main color"}), h("div",{class:"lookcolors"}, color, PRESETS.map(p => h("button",{class:"lookdot", style:{background:p}, title:p, onclick:() => { color.value = p; paint(); }}))))),
     h("div",{class:"row",style:{justifyContent:"flex-end",gap:"8px",marginTop:"10px"}},
-      h("button",{class:"btn small ghost", onclick:async () => { try{ await updateDoc(doc(db, "config/main"), {accent:""}); toast("Main color reset"); }catch(e){ toast("Couldn't save: " + errMsg(e)); } }}, "Reset color"),
-      h("button",{class:"btn small", onclick:async () => { try{ await updateDoc(doc(db, "config/main"), {serverIcon:(logo.value.trim() || "CC").slice(0, 4), accent:color.value}); toast("Server look saved 🎨"); }catch(e){ toast("Couldn't save: " + errMsg(e)); } }}, "Save")),
+      h("button",{class:"btn small", onclick:async () => { try{ await updateDoc(doc(db, "config/main"), {lookReq:{serverIcon:(logo.value.trim() || "CC").slice(0, 4), accent:color.value, by:S.uid, at:Date.now()}}); toast("Sent to Massimo for approval"); }catch(e){ toast("Couldn't send: " + errMsg(e)); } }}, "Send to Massimo")),
     h("p",{class:"note",style:{margin:"6px 0 0"},text:"People who picked their own color in Settings keep theirs."}));
 }
 
