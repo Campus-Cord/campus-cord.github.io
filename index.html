@@ -3819,13 +3819,14 @@ function roomModal(room, cat){
     const t = h("input",{class:"inp", placeholder:"What's this room for?", value: room ? room.topic || "" : ""});
     const c = h("input",{class:"inp", placeholder:"Text rooms", value: room ? room.category || "Text rooms" : (cat || "Text rooms"), list:"catlist"});
     const dl = h("datalist",{id:"catlist"}, [...new Set(S.rooms.map(r => r.category || "Text rooms"))].map(x => h("option",{value:x})));
-    let ro = !!(room && room.readonly), vc = !!(room && room.type === "voice"), vch = !!(room && room.type === "vouches"), pch = !!(room && room.type === "poll");
+    let ro = !!(room && room.readonly), vc = !!(room && room.type === "voice"), vch = !!(room && room.type === "vouches"), pch = !!(room && room.type === "poll"), fb = !!(room && room.type === "football");
     const sw = h("button",{class:"sw" + (ro ? " on" : ""), onclick:() => { ro = !ro; sw.classList.toggle("on", ro); }});
     const vsw = h("button",{class:"sw" + (vc ? " on" : ""), onclick:() => { vc = !vc; vsw.classList.toggle("on", vc); if (vc && !room && (c.value === "Text rooms" || !c.value)) c.value = "Voice rooms"; }});
     m.append(h("label",{class:"f",text:"Room name"}), n, h("label",{class:"f",text:"Topic"}), t, h("label",{class:"f",text:"Category"}), c, dl,
       h("div",{class:"toggle"}, h("div",{class:"tl"}, h("b",{}, ic("volume","sm"), " Voice channel"), h("span",{text:"People can talk live (up to 20). It also has a text chat."})), vsw),
       h("div",{class:"toggle"}, h("div",{class:"tl"}, h("b",{}, "🎉 Vouches channel"), h("span",{text:"People post star-rated vouch cards with /vouch"})), (() => { const b = h("button",{class:"sw" + (vch ? " on" : ""), onclick:() => { vch = !vch; b.classList.toggle("on", vch); }}); return b; })()),
       h("div",{class:"toggle"}, h("div",{class:"tl"}, h("b",{}, "📊 Daily poll channel"), h("span",{text:"A new poll every day; people just vote, no chatting"})), (() => { const b = h("button",{class:"sw" + (pch ? " on" : ""), onclick:() => { pch = !pch; b.classList.toggle("on", pch); }}); return b; })()),
+      h("div",{class:"toggle"}, h("div",{class:"tl"}, h("b",{}, "🏈 Football channel"), h("span",{text:"Live NFL trade & transaction news feed from ESPN"})), (() => { const b = h("button",{class:"sw" + (fb ? " on" : ""), onclick:() => { fb = !fb; b.classList.toggle("on", fb); }}); return b; })()),
       h("div",{class:"toggle"}, h("div",{class:"tl"}, h("b",{text:"Announcement room"}), h("span",{text:"Only Head Devs and the owner can post"})), canPostAnnouncements() ? sw : h("span",{class:"note",style:{margin:0},text: ro ? "On" : "Off"})));
     let priv = !!(room && room.private); const allowed = new Set((room && room.allowed) || []);
     const people = h("div",{class:"list picker" + (priv ? "" : " hidden")});
@@ -3841,7 +3842,7 @@ function roomModal(room, cat){
       drawPeople();
     }
     const save = async () => { const s = slug(n.value); if (!s){ toast("Give the room a name"); return; }
-      const data = {name:s, topic:t.value.trim().slice(0,120), category:(c.value.trim() || "Text rooms").slice(0,32), readonly:ro, type: vc ? "voice" : vch ? "vouches" : pch ? "poll" : "text"};
+      const data = {name:s, topic:t.value.trim().slice(0,120), category:(c.value.trim() || "Text rooms").slice(0,32), readonly:ro, type: vc ? "voice" : vch ? "vouches" : pch ? "poll" : fb ? "football" : "text"};
       if (isOwner()){ data.private = priv; data.allowed = priv ? [...allowed] : []; }
       try{ if (room) await updateDoc(doc(db, "rooms", room.id), data);
         else { const id = s + "-" + rid().slice(-4); await setDoc(doc(db, "rooms", id), Object.assign(data, {order:S.rooms.length, createdAt:Date.now()})); close(); openChat("room", id); return; }
@@ -3849,6 +3850,44 @@ function roomModal(room, cat){
     n.onkeydown = e => { if (e.key === "Enter") save(); };
     m.appendChild(h("div",{class:"foot"}, h("button",{class:"btn ghost",onclick:close},"Cancel"), h("button",{class:"btn small",onclick:save}, room ? "Save" : "Create")));
   });
+}
+
+async function renderFootballChannel(pane) {
+  pane.innerHTML = "";
+  pane.appendChild(h("h2", { text: "American Football - Trades & News", style: { margin: "0 0 15px 0" } }));
+  
+  const newsContainer = h("div", { class: "fb-news-container" });
+  pane.appendChild(newsContainer);
+  newsContainer.appendChild(h("p", { class: "note", text: "Scanning secure sources (ESPN) for the latest transactions..." }));
+
+  try {
+    const res = await fetch("https://api.rss2json.com/v1/api.json?rss_url=https://www.espn.com/espn/rss/nfl/news");
+    const data = await res.json();
+    
+    if (data.status !== "ok") throw new Error("Feed failed");
+    
+    newsContainer.innerHTML = "";
+    
+    const keywords = ["trade", "release", "cut", "acquire", "sign", "rumor", "waive"];
+    const relevantNews = data.items.filter(item => 
+      keywords.some(k => item.title.toLowerCase().includes(k) || item.description.toLowerCase().includes(k))
+    );
+
+    if (relevantNews.length === 0) {
+      newsContainer.appendChild(h("p", { class: "note", text: "No recent trade or transaction news right now. The feed updates automatically." }));
+      return;
+    }
+
+    relevantNews.forEach(item => {
+      const card = h("div", { style: { padding: "10px", borderBottom: "1px solid #333", marginBottom: "10px", background: "rgba(0,0,0,0.2)", borderRadius: "6px" } });
+      card.appendChild(h("h3", { text: item.title, style: { margin: "0 0 8px 0", fontSize: "16px" } }));
+      card.appendChild(h("a", { class: "btn small ghost", href: item.link, target: "_blank", text: "Read on ESPN" }));
+      newsContainer.appendChild(card);
+    });
+  } catch (err) {
+    newsContainer.innerHTML = "";
+    newsContainer.appendChild(h("p", { class: "note", text: "Could not securely fetch news at this time." }));
+  }
 }
 
 // ---------------------------------------------------------------- big modal (settings / admin)
