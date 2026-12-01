@@ -227,7 +227,7 @@ function serverLookEl(){
       h("div",{class:"lookrow"}, pv, h("div",null, h("div",null, "Logo: ", h("b",{text:req.serverIcon || "CC"})), h("div",null, "Main color: ", h("b",{text:req.accent || "default"}), " ", h("span",{class:"lookdot",style:{background:req.accent || "#7c5cff",display:"inline-block",verticalAlign:"middle"}})))),
       h("div",{class:"row",style:{justifyContent:"flex-end",gap:"8px",marginTop:"10px"}},
         h("button",{class:"btn small ghost", onclick:async () => { try{ await updateDoc(doc(db, "config/main"), {lookReq:deleteField()}); toast("Request turned down"); }catch(e){ toast("Couldn't save: " + errMsg(e)); } }}, "Turn down"),
-        h("button",{class:"btn small approve", onclick:async () => { try{ await updateDoc(doc(db, "config/main"), {serverIcon:req.serverIcon || "CC", accent:req.accent || "", lookReq:deleteField()}); toast("New look is live 🎨"); }catch(e){ toast("Couldn't save: " + errMsg(e)); } }}, "Approve & put it live")));
+        h("button",{class:"btn small approve", onclick:async () => { try{ await updateDoc(doc(db, "config/main"), {serverIcon:req.serverIcon || "CC", accent:req.accent || "", accentOk:req.accent || "", lookReq:deleteField()}); toast("New look is live 🎨"); }catch(e){ toast("Couldn't save: " + errMsg(e)); } }}, "Approve & put it live")));
   }
   const logo = h("input",{class:"inp", value:(req && req.serverIcon) || c.serverIcon || "CC", maxlength:"4", style:{width:"90px",textAlign:"center",fontWeight:"800"}});
   const color = h("input",{type:"color", value:(req && req.accent) || c.accent || "#7c5cff", class:"lookcolor"});

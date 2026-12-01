@@ -139,7 +139,8 @@ function applyPrefs(){
   const allowed = !theme.premium || (S.uid && hasPerk(S.uid, "themes"));
   const r = document.documentElement;
   r.dataset.theme = allowed ? theme.id : "dark";
-  r.style.setProperty("--accent", prefs.accent || (S.config && S.config.accent) || "#7c5cff");
+  // The server color only counts if Massimo approved it (accentOk matches).
+  r.style.setProperty("--accent", prefs.accent || (S.config && S.config.accent && S.config.accentOk === S.config.accent ? S.config.accent : "") || "#7c5cff");
   r.style.setProperty("--fs", (prefs.fs || 15) + "px");
   r.classList.toggle("compact", !!prefs.compact);
   r.classList.toggle("reduce-motion", !!prefs.reduceMotion);
