@@ -235,6 +235,13 @@ async function claimQuest(q){
   }
   catch(e){ toast("Couldn't claim: " + econError(e)); }
 }
+// Owner: take a shop item away (it disappears from their inventory and stops showing).
+async function removeShopItem(uid, id){
+  try{ const snap = await getDoc(doc(db, "wallet", uid)); const w = snap.exists() ? snap.data() : {};
+    await updateDoc(doc(db, "wallet", uid), {items:(w.items || []).filter(x => x !== id)});
+    toast("Removed it from " + nickOf(uid)); }
+  catch(e){ toast("Couldn't remove: " + errMsg(e)); }
+}
 // Owner: take Sparks away (never below 0). Raises "spent" so their balance (earned - spent) goes down.
 async function removeSparks(uid, n){
   try{ const snap = await getDoc(doc(db, "wallet", uid)); const w = snap.exists() ? snap.data() : {};

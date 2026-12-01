@@ -2264,6 +2264,11 @@ function grantModal(uid){
       return h("button",{class:"spb" + (on ? " on" : ""), title:(on ? "Remove " : "Give ") + b.name, onclick:async () => { await setSpecial(uid, b.id, !on); close(); }}, el, h("small",{text:b.name})); }));
     m.append(list, h("label",{class:"f",text:"Special badges (click to give or remove)"}), sb, h("label",{class:"f",text:"Give Sparks (" + sparks(uid).toLocaleString() + " now)"}),
       h("div",{class:"row"}, [100, 500, 1000, 5000].map(n => h("button",{class:"btn small ghost", onclick:async () => { await giveSparks(uid, n); close(); }}, "+" + n.toLocaleString()))),
+      (() => { const owned = (wal(uid).items || []); const box = h("div",{class:"row",style:{flexWrap:"wrap",gap:"6px"}});
+        if (!owned.length) box.append(h("span",{class:"note",style:{margin:0},text:"No shop items."}));
+        owned.forEach(id => { const c = (typeof COSM !== "undefined" ? COSM : []).find(x => x.id === id);
+          box.append(h("button",{class:"btn small ghost danger", title:"Remove " + (c ? c.name : id), onclick:async () => { await removeShopItem(uid, id); close(); }}, "✕ " + (c ? c.name : id))); });
+        return h("div",null, h("label",{class:"f",text:"Shop items (click one to remove it)"}), box); })(),
       h("label",{class:"f",text:"Remove Sparks"}),
       h("div",{class:"row"}, [100, 500, 1000, 5000].map(n => h("button",{class:"btn small ghost danger", onclick:async () => { await removeSparks(uid, n); close(); }}, "−" + n.toLocaleString())),
         h("button",{class:"btn small danger", onclick:async () => { await removeSparks(uid, sparks(uid)); close(); }}, "Set to 0")),
