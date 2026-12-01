@@ -680,7 +680,7 @@ function renderSide(){
       list.appendChild(h("div",{class:"ch" + (on ? " on" : "") + (un ? " unread" : "") + (isMuted(r.id) ? " muted" : "") + (vr ? " voice" : "") + (inV ? " invoice" : ""),
           "data-room": r.id, "data-in": opts.pinned ? "pins" : c, draggable: (opts.pinned || isAdmin()) ? "true" : null,
           onclick:() => { if (vr){ joinVoice(r.id); bumpStat("voice"); } openChat("room", r.id); }, oncontextmenu:e => roomMenu(e, r), title: vr ? (inV ? "You're in this voice channel" : "Click to join voice") : null},
-        h("span",{class:"ic"}, isVouchRoom(r) ? h("span",{class:"vico",text:"★"}) : isPollRoom(r) ? h("span",{class:"vico",text:"📊"}) : ic(vr ? "volume" : r.private ? "lock" : r.readonly ? "megaphone" : "hash")), h("span",{class:"nm",text:r.name}),
+        h("span",{class:"ic"}, isVouchRoom(r) ? h("span",{class:"vico",text:"★"}) : isPollRoom(r) ? h("span",{class:"vico",text:"📊"}) : isFootballRoom(r) ? h("span",{class:"vico",text:"🏈"}) : ic(vr ? "volume" : r.private ? "lock" : r.readonly ? "megaphone" : "hash")), h("span",{class:"nm",text:r.name}),
         vr && vn ? h("span",{class:"vcount",text:vn + "/" + VOICE_MAX}) : null,
         h("button",{class:"x pinb" + (opts.pinned ? " on" : ""), title: opts.pinned ? "Unpin" : "Pin to top", onclick:e => { e.stopPropagation(); togglePinRoom(r.id); }}, ic("pin")),
         isAdmin() && (isOwner() || !r.private) ? h("button",{class:"x edit", title:"Edit room", onclick:e => { e.stopPropagation(); roomModal(r); }}, ic("settings")) : null,
@@ -1088,6 +1088,7 @@ function renderMessages(){
   box.innerHTML = "";
   if (S.hasMore) box.appendChild(h("div",{class:"loadmore",text:"Loading older messages…"}));
   else box.appendChild(welcomeBlock());
+  if (S.kind === "room" && isFootballRoom(curRoom())) box.appendChild(footballEl());
   const byMsg = {}; S.reacts.forEach(x => { (byMsg[x.mid] = byMsg[x.mid] || {}); (byMsg[x.mid][x.e] = byMsg[x.mid][x.e] || []).push(x); });
   const q = S.searchQ.toLowerCase();
   let prev = null, prevDay = "", divDone = false;
@@ -1876,43 +1877,6 @@ function roomModal(room, cat){
   });
 }
 
-async function renderFootballChannel(pane) {
-  pane.innerHTML = "";
-  pane.appendChild(h("h2", { text: "American Football - Trades & News", style: { margin: "0 0 15px 0" } }));
-  
-  const newsContainer = h("div", { class: "fb-news-container" });
-  pane.appendChild(newsContainer);
-  newsContainer.appendChild(h("p", { class: "note", text: "Scanning secure sources (ESPN) for the latest transactions..." }));
-
-  try {
-    const res = await fetch("https://api.rss2json.com/v1/api.json?rss_url=https://www.espn.com/espn/rss/nfl/news");
-    const data = await res.json();
-    
-    if (data.status !== "ok") throw new Error("Feed failed");
-    
-    newsContainer.innerHTML = "";
-    
-    const keywords = ["trade", "release", "cut", "acquire", "sign", "rumor", "waive"];
-    const relevantNews = data.items.filter(item => 
-      keywords.some(k => item.title.toLowerCase().includes(k) || item.description.toLowerCase().includes(k))
-    );
-
-    if (relevantNews.length === 0) {
-      newsContainer.appendChild(h("p", { class: "note", text: "No recent trade or transaction news right now. The feed updates automatically." }));
-      return;
-    }
-
-    relevantNews.forEach(item => {
-      const card = h("div", { style: { padding: "10px", borderBottom: "1px solid #333", marginBottom: "10px", background: "rgba(0,0,0,0.2)", borderRadius: "6px" } });
-      card.appendChild(h("h3", { text: item.title, style: { margin: "0 0 8px 0", fontSize: "16px" } }));
-      card.appendChild(h("a", { class: "btn small ghost", href: item.link, target: "_blank", text: "Read on ESPN" }));
-      newsContainer.appendChild(card);
-    });
-  } catch (err) {
-    newsContainer.innerHTML = "";
-    newsContainer.appendChild(h("p", { class: "note", text: "Could not securely fetch news at this time." }));
-  }
-}
 
 // ---------------------------------------------------------------- big modal (settings / admin)
 function bigModal(sections, start, title){
@@ -2533,6 +2497,7 @@ function installApp(){
 // __SUBMIT__
 // __LINK__
 // __ACCOUNT__
+// __FOOTBALL__
 // __PUSH__
 // __VOUCHES__
 // __FEEDBACK__
