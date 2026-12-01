@@ -245,7 +245,9 @@ function enforceRules(){
         h("p",{class:"note",text:"Your Agreement ID:"}), h("div",{class:"sigidbig",text:g.sigId}),
         h("p",{class:"note",text:"Keep a copy for yourself. In the print window, pick \"Save as PDF\"."}),
         h("div",{class:"row",style:{justifyContent:"center",gap:"8px"}}, h("button",{class:"btn ghost",onclick:() => printAgreement(g)},"Download a copy (PDF)"), h("button",{class:"btn",onclick:close},"Done"))))); }
-    catch(e){ go.disabled = false; go.textContent = "Sign and agree"; toast("Couldn't save: " + errMsg(e)); } };
+    catch(e){ go.disabled = false; go.textContent = "Sign and agree"; console.error("Agreement save failed", e);
+      hint.textContent = "❌ Couldn't save: " + errMsg(e) + ((e && e.code) ? " (" + e.code + ")" : "") + ". Take a screenshot of this and send it to Massimo.";
+      hint.classList.add("bad"); toast("Couldn't save: " + errMsg(e)); } };
   const today = new Date().toLocaleDateString(undefined, {year:"numeric", month:"long", day:"numeric"});
   const docEl = agreementDocEl();
   // The signing part unlocks once they've scrolled to the end of the agreement.
@@ -341,7 +343,9 @@ function redoPartEl(partStr){
       if (needStmt) nw.typed = typed.value.trim().slice(0, 200);
       if (needSig) nw.img = pad.image();
       await setDoc(doc(db, "signatures", S.uid), nw); toast("Saved. Thanks!"); }
-    catch(e){ go.disabled = false; go.textContent = "Save"; toast("Couldn't save: " + errMsg(e)); } };
+    catch(e){ go.disabled = false; go.textContent = "Save"; console.error("Agreement fix failed", e);
+      hint.textContent = "❌ Couldn't save: " + errMsg(e) + ((e && e.code) ? " (" + e.code + ")" : "") + ". Take a screenshot of this and send it to Massimo.";
+      hint.classList.add("bad"); toast("Couldn't save: " + errMsg(e)); } };
   const names = {signature:"your signature", name:"your name", statement:"the statement"};
   const title = parts.map(p => names[p]).filter(Boolean);
   return h("div",{id:"rulesgate",class:"modlayer","data-redo":"true"}, h("div",{class:"nlbox rbox rpart"},

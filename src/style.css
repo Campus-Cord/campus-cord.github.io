@@ -1886,3 +1886,6 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;gap:4px}
 .fbpickb{background:var(--bg3,#1e1f22);border:1px solid transparent;color:inherit;border-radius:8px;padding:8px 10px;text-align:left;cursor:pointer;font-size:13px}
 .fbpickb:hover{border-color:#ffffff22}.fbpickb.on{border-color:#facc15;background:#facc1518}
 .fbgames{grid-template-columns:repeat(auto-fill,minmax(175px,1fr))}.fbgame,.fbstat{min-width:0}
+
+.ahint.bad{color:#ff6b6b;font-weight:700}
+#toast,.toast,.toasts{z-index:10000}
