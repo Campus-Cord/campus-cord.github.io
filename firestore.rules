@@ -59,6 +59,14 @@ service cloud.firestore {
         && !(resource.data.ownerUid in request.resource.data.get('timeouts', {}))
         && !request.resource.data.get('timeouts', {}).keys().hasAny(resource.data.get('admins', []));
     // Head developers have the same powers as other developers (the HEAD DEV tag is just a title).
+      // Designers can only REQUEST a new look (logo + main color). The real owner approves it before anything changes.
+      allow update: if isDesigner() && !isOwner()
+        && changed().hasOnly(['lookReq'])
+        && request.resource.data.lookReq.keys().hasOnly(['serverIcon', 'accent', 'by', 'at'])
+        && request.resource.data.lookReq.by == request.auth.uid && request.resource.data.lookReq.at is int
+        && request.resource.data.lookReq.serverIcon is string
+        && request.resource.data.lookReq.serverIcon.size() >= 1 && request.resource.data.lookReq.serverIcon.size() <= 16
+        && (request.resource.data.lookReq.accent == '' || request.resource.data.lookReq.accent.matches('^#[0-9a-fA-F]{6}$'));
 
     }
     // Shop prices + Stripe payment links: everyone reads, only the owner edits.
