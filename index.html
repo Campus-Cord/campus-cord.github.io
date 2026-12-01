@@ -1975,7 +1975,7 @@ import { getAuth, signInAnonymously, onAuthStateChanged, linkWithCredential, Ema
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDocs, query, where, orderBy, limit, writeBatch, arrayUnion, arrayRemove, deleteField, increment, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Bump APP_VERSION (and version.json) on every release so open tabs offer a refresh.
-const APP_VERSION = "2026-11-30.2216";
+const APP_VERSION = "2026-11-30.2217";
 const LIVE_URL = "https://campus-cord.github.io/";
 
 // ---------------------------------------------------------------- constants
@@ -4231,6 +4231,9 @@ function grantModal(uid){
       return h("button",{class:"spb" + (on ? " on" : ""), title:(on ? "Remove " : "Give ") + b.name, onclick:async () => { await setSpecial(uid, b.id, !on); close(); }}, el, h("small",{text:b.name})); }));
     m.append(list, h("label",{class:"f",text:"Special badges (click to give or remove)"}), sb, h("label",{class:"f",text:"Give Sparks (" + sparks(uid).toLocaleString() + " now)"}),
       h("div",{class:"row"}, [100, 500, 1000, 5000].map(n => h("button",{class:"btn small ghost", onclick:async () => { await giveSparks(uid, n); close(); }}, "+" + n.toLocaleString()))),
+      h("label",{class:"f",text:"Remove Sparks"}),
+      h("div",{class:"row"}, [100, 500, 1000, 5000].map(n => h("button",{class:"btn small ghost danger", onclick:async () => { await removeSparks(uid, n); close(); }}, "−" + n.toLocaleString())),
+        h("button",{class:"btn small danger", onclick:async () => { await removeSparks(uid, sparks(uid)); close(); }}, "Set to 0")),
       h("div",{class:"foot"}, h("button",{class:"btn ghost",onclick:close},"Close")));
   });
 }
@@ -4680,6 +4683,15 @@ async function claimQuest(q){
     toast("Quest complete — " + q.name + (rw ? " (+" + rw + " Sparks!)" : " ✦ Explorer badge progress!"));
   }
   catch(e){ toast("Couldn't claim: " + econError(e)); }
+}
+// Owner: take Sparks away (never below 0). Raises "spent" so their balance (earned - spent) goes down.
+async function removeSparks(uid, n){
+  try{ const snap = await getDoc(doc(db, "wallet", uid)); const w = snap.exists() ? snap.data() : {};
+    const have = Math.max(0, (w.earned || 0) - (w.spent || 0)), take = Math.min(n, have);
+    if (!take){ toast(nickOf(uid) + " has no Sparks to remove"); return; }
+    await updateDoc(doc(db, "wallet", uid), {spent:(w.spent || 0) + take});
+    toast("Removed " + take.toLocaleString() + " Sparks from " + nickOf(uid)); }
+  catch(e){ toast("Couldn't remove: " + errMsg(e)); }
 }
 async function giveSparks(uid, n){ const w = wal(uid);
   try{ await setDoc(doc(db, "wallet", uid), Object.assign({}, EMPTY_WALLET, S.wallets[uid] || {}, {earned:(w.earned || 0) + n})); toast("Gave " + n + " Sparks to " + nickOf(uid)); }
