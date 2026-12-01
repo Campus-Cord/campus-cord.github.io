@@ -2024,7 +2024,7 @@ import { getAuth, signInAnonymously, onAuthStateChanged, linkWithCredential, Ema
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDocs, query, where, orderBy, limit, writeBatch, arrayUnion, arrayRemove, deleteField, increment, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Bump APP_VERSION (and version.json) on every release so open tabs offer a refresh.
-const APP_VERSION = "2026-12-01.0901";
+const APP_VERSION = "2026-12-01.0905";
 const LIVE_URL = "https://campus-cord.github.io/";
 
 // ---------------------------------------------------------------- constants
@@ -2217,7 +2217,7 @@ const isDev = uid => !!(S.config && (S.config.admins||[]).includes(uid)) && (!de
 const isDesigner = uid => !!(S.config && (S.config.designers||[]).includes(uid));
 // Head developers: developers with extra powers (the owner picks them).
 const isHeadDev = uid => isDev(uid) && ((S.config && S.config.headDevs) || []).includes(uid);
-const canPostAnnouncements = () => isOwner() || isHeadDev(S.uid);
+const canPostAnnouncements = () => isOwner();
 // Who gets the </> panel: developers, the owner, and designers (designers only change the look).
 const canUsePanel = () => isOwner() || isDev(S.uid) || isDesigner(S.uid);
 const designerOnly = () => isDesigner(S.uid) && !isOwner() && !isDev(S.uid);
@@ -3316,7 +3316,7 @@ function serverMenu(ev){
     !isInstalled() ? {label:"Install desktop app", icon:"arrowdown", run:() => installApp()} : null,
   ]);
 }
-function canModerate(uid){ return isAdmin() && uid !== S.uid && !isOwnerUid(uid) && (isRealOwner() || !isCoOwnerUid(uid)) && (isOwner() || !isDev(uid) || (isHeadDev(S.uid) && !isHeadDev(uid))); }
+function canModerate(uid){ return isAdmin() && uid !== S.uid && !isOwnerUid(uid) && (isRealOwner() || !isCoOwnerUid(uid)) && (isOwner() || !isDev(uid)); }
 function memberMenu(ev, uid){
   const tu = timeoutUntil(uid);
   ctxMenu(ev, [
@@ -4382,12 +4382,10 @@ function maybeHeadDevPopup(){
   try{ localStorage.setItem(key, "1"); }catch(e){}
   modal((m, close) => m.append(h("div",{class:"hdpop"},
     h("div",{class:"hdcrown",text:"👑"}), h("h2",{text:"You are Head Dev!"}),
-    h("p",{class:"note",text:"You lead CampusCord's developers. Here's what you can do now:"}),
+    h("p",{class:"note",text:"You lead CampusCord's developers."}),
     h("ul",{class:"hdlist"},
-      h("li",null, "✅ ", h("b",{text:"Approve changes"}), " from helpers in the </> Dev panel"),
-      h("li",null, "🛡️ ", h("b",{text:"Moderate developers"}), ": time out, warn or kick them"),
-      h("li",null, "📣 ", h("b",{text:"Post in announcements"})),
-      h("li",null, "🏷️ ", h("b",{text:"HEAD DEV"}), " tag next to your name")),
+      h("li",null, "🏷️ ", h("b",{text:"HEAD DEV"}), " tag next to your name"),
+      h("li",null, "💻 Everything developers can do: rooms, the Dev panel, and moderating members")),
     h("button",{class:"btn",onclick:close},"Let's go"))), "hdmodal");
 }
 async function setDev(uid, on, ms){
@@ -5833,7 +5831,6 @@ async function endSuspension(uid){
 }
 
 function modMenuItems(uid){
-  if (!isOwner() && isHeadDev(S.uid) && uid !== S.uid && !isOwnerUid(uid) && !isHeadDev(uid)) return ["-", {label:"Give warning…", icon:"alert", run:() => giveWarning(uid)}];
   if (!isOwner() || uid === S.uid) return [];
   const n = strikesOf(uid), sus = suspendedUntil(uid);
   return ["-",
@@ -10209,7 +10206,7 @@ function fullCodeText(){ return "I attached ALL of CampusCord's code. Follow the
 // ---- submissions
 S.subs = [];
 // The owner and head developers see and decide every change (head devs: not ones that touch payments/owner stuff).
-const seesAllSubs = () => isOwner() || isHeadDev(S.uid);
+const seesAllSubs = () => isOwner();
 const canDecide = x => isRealOwner();
 function watchSubs(){
   if (S.subsSub || !canUsePanel()) return; S.subsSub = true;
@@ -10638,8 +10635,8 @@ function watchPushPrefs(){ onSnapshot(doc(db, "push", S.uid), s => { S.pushPrefs
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { const d = e.data || {}; if (d.type === "open" && d.url){ try{ const u = new URL(d.url); const k = u.searchParams.get("open"); if (k){ const [kind, id] = k.split(":"); openChat(kind, id); } }catch(err){} } });
 function openFromUrl(){ try{ const k = new URLSearchParams(location.search).get("open"); if (!k) return; history.replaceState(null, "", location.pathname); const [kind, id] = k.split(":"); setTimeout(() => openChat(kind, id), 800); }catch(e){} }
 
-// Only the owner and head developers approve or reject vouches.
-const canReviewVouch = () => isOwner() || isHeadDev(S.uid);
+// Only the owner and co-owners approve or reject vouches.
+const canReviewVouch = () => isOwner();
 // ---------------------------------------------------------------- #vouches channel (Discord vouch-bot style)
 // A text room with type "vouches". People run /vouch (or the Write a vouch button): pick who it's for — a person or
 // CampusCord itself — give 1–5 stars, write a review and optionally attach proof. It posts as a numbered vouch card.
