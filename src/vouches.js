@@ -1,5 +1,5 @@
-// Only the owner and head developers approve or reject vouches.
-const canReviewVouch = () => isOwner() || isHeadDev(S.uid);
+// Only the owner and co-owners approve or reject vouches.
+const canReviewVouch = () => isOwner();
 // ---------------------------------------------------------------- #vouches channel (Discord vouch-bot style)
 // A text room with type "vouches". People run /vouch (or the Write a vouch button): pick who it's for — a person or
 // CampusCord itself — give 1–5 stars, write a review and optionally attach proof. It posts as a numbered vouch card.

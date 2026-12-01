@@ -58,25 +58,8 @@ service cloud.firestore {
         && !request.resource.data.get('banned', []).hasAny(resource.data.get('admins', []))
         && !(resource.data.ownerUid in request.resource.data.get('timeouts', {}))
         && !request.resource.data.get('timeouts', {}).keys().hasAny(resource.data.get('admins', []));
-    // Head developers can also moderate developers, but never the owner or a head developer.
-    // Only the owner and co-owners make or remove developers.
-    allow update: if isHeadDev() && !isOwner()
-        && changed().hasOnly(['banned', 'bannedNames', 'timeouts', 'bannedDevices', 'bannedDevNames', 'banReasons'])
-        && !(resource.data.ownerUid in request.resource.data.get('banned', []))
-        && !request.resource.data.get('banned', []).hasAny(resource.data.get('headDevs', []))
-        && !(resource.data.ownerUid in request.resource.data.get('timeouts', {}))
-        && !request.resource.data.get('timeouts', {}).keys().hasAny(resource.data.get('headDevs', []))
-        && request.resource.data.get('admins', []) is list
-        && request.resource.data.get('admins', []).hasAll(resource.data.get('headDevs', []))
-        && !request.resource.data.get('devUntil', {}).diff(resource.data.get('devUntil', {})).affectedKeys().hasAny(resource.data.get('headDevs', []));
-      // Designers can only REQUEST a new look (logo + main color). The real owner approves it before anything changes.
-      allow update: if isDesigner() && !isOwner()
-        && changed().hasOnly(['lookReq'])
-        && request.resource.data.lookReq.keys().hasOnly(['serverIcon', 'accent', 'by', 'at'])
-        && request.resource.data.lookReq.by == request.auth.uid && request.resource.data.lookReq.at is int
-        && request.resource.data.lookReq.serverIcon is string
-        && request.resource.data.lookReq.serverIcon.size() >= 1 && request.resource.data.lookReq.serverIcon.size() <= 16
-        && (request.resource.data.lookReq.accent == '' || request.resource.data.lookReq.accent.matches('^#[0-9a-fA-F]{6}$'));
+    // Head developers have the same powers as other developers (the HEAD DEV tag is just a title).
+
     }
     // Shop prices + Stripe payment links: everyone reads, only the owner edits.
     match /config/shop {
@@ -145,10 +128,6 @@ service cloud.firestore {
       match /notices/{nid} {
         allow read: if signedIn() && (uid == request.auth.uid || isOwner());
         allow create, update, delete: if bossOver(uid);
-        // Head developers can send warnings (not strikes) to anyone except the owner and other head developers.
-        allow create: if isHeadDev() && uid != cfg().ownerUid && !(uid in cfg().get('headDevs', []))
-          && request.resource.data.keys().hasOnly(['kind', 'reason', 'at', 'by', 'ackAt'])
-          && request.resource.data.kind == 'warning' && request.resource.data.by == request.auth.uid && request.resource.data.ackAt == null;
         allow update: if signedIn() && uid == request.auth.uid && resource.data.ackAt == null
           && changed().hasOnly(['ackAt']) && request.resource.data.ackAt is int;
       }
@@ -156,7 +135,7 @@ service cloud.firestore {
     // Easy changes from the Dev panel: developers send an AI's answer; the robot tests it;
     // only the owner can approve or turn it down. Nobody but the owner and the sender can read it.
     match /devSubs/{id} {
-      allow read: if isOwner() || isHeadDev() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);
       // Developers send any change; designers too (the robot only lets designers change src/style.css).
       allow create: if (isAdmin() || isDesigner()) && request.resource.data.keys().hasOnly(['uid', 'nick', 'title', 'answer', 'ts', 'status'])
         && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'new'
@@ -352,10 +331,10 @@ service cloud.firestore {
       allow read: if isMember();
       // Only the owner can make a room private or change who is in it.
       // Only the owner and head developers can make or unmake announcement (read-only) rooms.
-      allow create: if isOwner() || (isAdmin() && !request.resource.data.get('private', false) && (isHeadDev() || !request.resource.data.get('readonly', false)));
+      allow create: if isOwner() || (isAdmin() && !request.resource.data.get('private', false) && !request.resource.data.get('readonly', false));
       allow update: if isOwner() || (isAdmin() && !resource.data.get('private', false) && !request.resource.data.get('private', false)
-        && (isHeadDev() || request.resource.data.get('readonly', false) == resource.data.get('readonly', false)));
-      allow delete: if isOwner() || (isAdmin() && !resource.data.get('private', false) && (isHeadDev() || !resource.data.get('readonly', false)));
+        && request.resource.data.get('readonly', false) == resource.data.get('readonly', false));
+      allow delete: if isOwner() || (isAdmin() && !resource.data.get('private', false) && !resource.data.get('readonly', false));
 
       // Each vouch uses one "vouch try" (vouchQuota/{uid}.used, written in the same batch).
       function vouchTryOk(rid, mid) {
@@ -367,7 +346,7 @@ service cloud.firestore {
       match /msgs/{msgId} {
         allow read: if inRoom();
         allow create: if inRoom() && ownsNew() && request.resource.data.text.size() <= 4000
-          && (roomOpen() || isOwner() || isHeadDev()) && notTimedOut() && !nameLocked()
+          && (roomOpen() || isOwner()) && notTimedOut() && !nameLocked()
           && (room().get('type', 'text') != 'vouches' || ('vouch' in request.resource.data))
           && (!('vouch' in request.resource.data) || isOwner() || vouchTryOk(roomId, msgId))
           && (!('vouch' in request.resource.data) || isOwner() || request.resource.data.text.size() >= 40)
@@ -380,8 +359,8 @@ service cloud.firestore {
           && changed().hasOnly(['text', 'edited', 'editedAt', 'mentions'])
           && request.resource.data.text.size() <= 4000;
         allow update: if roomAdmin() && changed().hasOnly(['pinned', 'pinnedBy']);
-        // Only the owner and head developers approve or reject vouches.
-        allow update: if (isOwner() || isHeadDev()) && inRoom() && changed().hasOnly(['pinned', 'pinnedBy', 'approved', 'approvedBy', 'rejected']);
+        // Only the owner and co-owners approve or reject vouches.
+        allow update: if isOwner() && inRoom() && changed().hasOnly(['pinned', 'pinnedBy', 'approved', 'approvedBy', 'rejected']);
         allow delete: if roomAdmin() || (inRoom() && ownsOld());
       }
       match /reacts/{reactId} {

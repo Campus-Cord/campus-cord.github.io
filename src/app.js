@@ -201,7 +201,7 @@ const isDev = uid => !!(S.config && (S.config.admins||[]).includes(uid)) && (!de
 const isDesigner = uid => !!(S.config && (S.config.designers||[]).includes(uid));
 // Head developers: developers with extra powers (the owner picks them).
 const isHeadDev = uid => isDev(uid) && ((S.config && S.config.headDevs) || []).includes(uid);
-const canPostAnnouncements = () => isOwner() || isHeadDev(S.uid);
+const canPostAnnouncements = () => isOwner();
 // Who gets the </> panel: developers, the owner, and designers (designers only change the look).
 const canUsePanel = () => isOwner() || isDev(S.uid) || isDesigner(S.uid);
 const designerOnly = () => isDesigner(S.uid) && !isOwner() && !isDev(S.uid);
@@ -1300,7 +1300,7 @@ function serverMenu(ev){
     !isInstalled() ? {label:"Install desktop app", icon:"arrowdown", run:() => installApp()} : null,
   ]);
 }
-function canModerate(uid){ return isAdmin() && uid !== S.uid && !isOwnerUid(uid) && (isRealOwner() || !isCoOwnerUid(uid)) && (isOwner() || !isDev(uid) || (isHeadDev(S.uid) && !isHeadDev(uid))); }
+function canModerate(uid){ return isAdmin() && uid !== S.uid && !isOwnerUid(uid) && (isRealOwner() || !isCoOwnerUid(uid)) && (isOwner() || !isDev(uid)); }
 function memberMenu(ev, uid){
   const tu = timeoutUntil(uid);
   ctxMenu(ev, [
@@ -2366,12 +2366,10 @@ function maybeHeadDevPopup(){
   try{ localStorage.setItem(key, "1"); }catch(e){}
   modal((m, close) => m.append(h("div",{class:"hdpop"},
     h("div",{class:"hdcrown",text:"👑"}), h("h2",{text:"You are Head Dev!"}),
-    h("p",{class:"note",text:"You lead CampusCord's developers. Here's what you can do now:"}),
+    h("p",{class:"note",text:"You lead CampusCord's developers."}),
     h("ul",{class:"hdlist"},
-      h("li",null, "✅ ", h("b",{text:"Approve changes"}), " from helpers in the </> Dev panel"),
-      h("li",null, "🛡️ ", h("b",{text:"Moderate developers"}), ": time out, warn or kick them"),
-      h("li",null, "📣 ", h("b",{text:"Post in announcements"})),
-      h("li",null, "🏷️ ", h("b",{text:"HEAD DEV"}), " tag next to your name")),
+      h("li",null, "🏷️ ", h("b",{text:"HEAD DEV"}), " tag next to your name"),
+      h("li",null, "💻 Everything developers can do: rooms, the Dev panel, and moderating members")),
     h("button",{class:"btn",onclick:close},"Let's go"))), "hdmodal");
 }
 async function setDev(uid, on, ms){

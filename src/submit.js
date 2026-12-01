@@ -124,7 +124,7 @@ function fullCodeText(){ return "I attached ALL of CampusCord's code. Follow the
 // ---- submissions
 S.subs = [];
 // The owner and head developers see and decide every change (head devs: not ones that touch payments/owner stuff).
-const seesAllSubs = () => isOwner() || isHeadDev(S.uid);
+const seesAllSubs = () => isOwner();
 const canDecide = x => isRealOwner();
 function watchSubs(){
   if (S.subsSub || !canUsePanel()) return; S.subsSub = true;
