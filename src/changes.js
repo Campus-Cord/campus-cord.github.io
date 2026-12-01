@@ -218,7 +218,9 @@ function renderDevPage(box){
 function serverLookEl(){
   const c = S.config || {}, req = c.lookReq;
   if (isRealOwner()){
-    if (!req) return h("div");
+    if (!req) return (c.accent || (c.serverIcon && c.serverIcon !== "CC")) ? h("div",{class:"gwrap looks"},
+      h("h4",null, "🎨 Server look ", h("span",{class:"note",style:{margin:0,fontWeight:400},text:"logo " + (c.serverIcon || "CC") + " · color " + (c.accent || "default")})),
+      h("div",{class:"row",style:{justifyContent:"flex-end"}}, h("button",{class:"btn small", onclick:async () => { try{ await updateDoc(doc(db, "config/main"), {accent:"", serverIcon:"CC"}); toast("Original look is back"); }catch(e){ toast("Couldn't save: " + errMsg(e)); } }}, "Put the original look back"))) : h("div");
     const pv = h("div",{class:"lookprev",style:{"--accent": req.accent || "#7c5cff"}}, h("span",{class:"srvic",text:req.serverIcon || "CC"}));
     return h("div",{class:"gwrap looks lookreq"},
       h("h4",null, "🎨 Server look request ", h("span",{class:"note",style:{margin:0,fontWeight:400},text:"from " + nickOf(req.by) + " · " + fmtDay(req.at)})),
