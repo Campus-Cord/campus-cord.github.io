@@ -169,8 +169,8 @@ function sigPad(){
   const c = h("canvas",{class:"sigpad", width:"1000", height:"260"}), ctx = c.getContext("2d");
   let drawing = false, last = null, ink = 0, minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
   const pad = {el:c, onchange:null};
-  // A real signature: enough ink, and at least a quarter of the box wide and a fifth tall.
-  pad.ink = () => (maxX - minX >= c.width * 0.25 && maxY - minY >= c.height * 0.2) ? ink : 0;
+  // A real signature: enough ink and wide enough (a single letter doesn't count). Flat signatures are fine.
+  pad.ink = () => (maxX - minX >= c.width * 0.15 && maxY - minY >= c.height * 0.05) ? ink : 0;
   const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
   const style = () => { ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#13235b"; };
   c.onpointerdown = e => { e.preventDefault(); c.setPointerCapture(e.pointerId); drawing = true; last = pos(e); style(); ctx.beginPath(); ctx.arc(last[0], last[1], 2, 0, 7); ctx.fillStyle = "#13235b"; ctx.fill(); };
@@ -225,11 +225,11 @@ function enforceRules(){
   const typed = h("input",{class:"inp atype", maxlength:"200", placeholder:"Type the statement above", autocomplete:"off", spellcheck:"false"});
   const full = h("input",{class:"inp", maxlength:"60", placeholder:"First and last name", autocomplete:"off", name:"cc-legal-name", spellcheck:"false"});
   const phraseBox = h("div",{class:"aphrase",text:agreePhrase("")});
-  const fullOk = () => /^[A-Za-z][A-Za-z'.-]+(\s+[A-Za-z][A-Za-z'.-]+)+$/.test(full.value.trim());
+  const fullOk = () => /^[A-Za-z][A-Za-z'.-]+(\s+[A-Za-z][A-Za-z'.-]*)*\s+[A-Za-z][A-Za-z'.-]+$/.test(full.value.trim());
   const pad = sigPad();
   const go = h("button",{class:"btn big", disabled:true}, "Sign and agree");
   const hint = h("div",{class:"ahint"});
-  const check = () => { phraseBox.textContent = agreePhrase(full.value); const okN = fullOk(), okT = okN && normPhrase(typed.value) === normPhrase(agreePhrase(full.value)), okS = pad.ink() > 350;
+  const check = () => { phraseBox.textContent = agreePhrase(full.value); const okN = fullOk(), okT = okN && normPhrase(typed.value) === normPhrase(agreePhrase(full.value)), okS = pad.ink() > 250;
     typed.classList.toggle("ok", okT); full.classList.toggle("ok", okN); go.disabled = !(okT && okN && okS);
     hint.textContent = !okN ? "Start by typing your real first and last name." : !okT ? "" : !okS ? "Now sign your full signature across the box (not just a letter)." : "✅ Ready to sign"; };
   typed.oninput = check; full.oninput = check; pad.onchange = check;
@@ -313,7 +313,7 @@ function redoPartEl(partStr){
   const want = k => parts.includes(k);
   const go = h("button",{class:"btn big", disabled:true}, "Save");
   const noPaste = e => { e.preventDefault(); hint.textContent = "Type it yourself, no pasting."; };
-  const nameRe = /^[A-Za-z][A-Za-z'.-]+(\s+[A-Za-z][A-Za-z'.-]+)+$/;
+  const nameRe = /^[A-Za-z][A-Za-z'.-]+(\s+[A-Za-z][A-Za-z'.-]*)*\s+[A-Za-z][A-Za-z'.-]+$/;
   const sec = [];
   // Fixing the name means retyping the statement with the new name too.
   const needName = want("name"), needStmt = want("statement") || needName, needSig = want("signature");
@@ -323,7 +323,7 @@ function redoPartEl(partStr){
   const ph = needStmt ? h("div",{class:"aphrase",text:agreePhrase(nameNow())}) : null;
   const pad = needSig ? sigPad() : null;
   const check = () => { if (ph) ph.textContent = agreePhrase(nameNow());
-    const okN = !needName || nameRe.test(full.value.trim()), okT = !needStmt || (okN && normPhrase(typed.value) === normPhrase(agreePhrase(nameNow()))), okS = !needSig || pad.ink() > 350;
+    const okN = !needName || nameRe.test(full.value.trim()), okT = !needStmt || (okN && normPhrase(typed.value) === normPhrase(agreePhrase(nameNow()))), okS = !needSig || pad.ink() > 250;
     if (full) full.classList.toggle("ok", okN); if (typed) typed.classList.toggle("ok", okT);
     go.disabled = !(okN && okT && okS);
     hint.textContent = !okN ? "Type your real first and last name." : !okT ? "" : !okS ? "Now sign your full signature across the box (not just a letter)." : "✅ Ready"; };
