@@ -2027,7 +2027,7 @@ import { getAuth, signInAnonymously, onAuthStateChanged, linkWithCredential, Ema
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDocs, query, where, orderBy, limit, writeBatch, arrayUnion, arrayRemove, deleteField, increment, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Bump APP_VERSION (and version.json) on every release so open tabs offer a refresh.
-const APP_VERSION = "2026-12-15.0804";
+const APP_VERSION = "2026-12-15.1627";
 const LIVE_URL = "https://campus-cord.github.io/";
 
 // ---------------------------------------------------------------- constants
@@ -5978,7 +5978,10 @@ function watchMySig(){ if (mySigSub || !S.uid || isOwner()) return;
 function enforceRules(){
   const me = member(S.uid), el = document.getElementById("rulesgate");
   const redo = !!(S.mySig && S.mySig.redo);
-  const need = me && !isOwner() && !window.__ccNoRules && ((me.rulesOk || 0) < RULES_V || redo) && S.routed === "app";
+  // Signed = their member record says so, OR their own signature is saved (covers linked old accounts,
+  // whose member record lives under a different ID they can't update).
+  const sigOk = !!(S.mySig && (S.mySig.v || 0) >= RULES_V);
+  const need = me && !isOwner() && !window.__ccNoRules && (((me.rulesOk || 0) < RULES_V && !sigOk) || redo) && S.routed === "app";
   if (!need){ if (el) el.remove(); return; }
   if (el){ if (el.dataset.redo === String(redo)) return; el.remove(); }
   const part = redo ? (S.mySig.redoPart || "all") : "all";
@@ -6003,13 +6006,17 @@ function enforceRules(){
       // Two steps, so a failure says exactly which part didn't save.
       await setDoc(doc(db, "signatures", S.uid), g);
       step = "2 (marking you as signed)";
-      await updateDoc(doc(db, "members", S.uid), {rulesOk:RULES_V, rulesAt:at});
+      // Best effort: a linked old account has no member record of its own; the saved signature already counts.
+      try{ await updateDoc(doc(db, "members", S.uid), {rulesOk:RULES_V, rulesAt:at}); }catch(e2){ console.warn("Couldn't mark member as signed", e2); }
+      S.mySig = g; enforceRules();
       modal((m, close) => m.append(h("div",{class:"hdpop"}, h("div",{class:"hdcrown",text:"✍️"}), h("h2",{text:"Agreement signed"}),
         h("p",{class:"note",text:"Your Agreement ID:"}), h("div",{class:"sigidbig",text:g.sigId}),
         h("p",{class:"note",text:"Keep a copy for yourself. In the print window, pick \"Save as PDF\"."}),
         h("div",{class:"row",style:{justifyContent:"center",gap:"8px"}}, h("button",{class:"btn ghost",onclick:() => printAgreement(g)},"Download a copy (PDF)"), h("button",{class:"btn",onclick:close},"Done"))))); }
     catch(e){ go.disabled = false; go.textContent = "Sign and agree"; console.error("Agreement save failed", e);
-      hint.textContent = "❌ Couldn't save at step " + step + ": " + errMsg(e) + ((e && e.code) ? " (" + e.code + ")" : "") + " · picture " + Math.round((pad.image() || "").length / 1000) + "k. Take a screenshot of this and send it to Massimo.";
+      const al = (S.config && S.config.aliases) || {};
+      const info = "record " + (S.members[S.uid] ? "yes" : "NO") + " · linked " + (al[S.uid] ? "yes" : "no") + " · banned " + (((S.config && S.config.banned) || []).includes(S.uid) ? "YES" : "no") + " · id " + String(S.uid).slice(0, 6) + " · v" + RULES_V;
+      hint.textContent = "❌ Couldn't save at step " + step + ": " + errMsg(e) + ((e && e.code) ? " (" + e.code + ")" : "") + " · picture " + Math.round((pad.image() || "").length / 1000) + "k · " + info + ". Take a screenshot of this and send it to Massimo.";
       hint.classList.add("bad"); toast("Couldn't save: " + errMsg(e)); } };
   const today = new Date().toLocaleDateString(undefined, {year:"numeric", month:"long", day:"numeric"});
   const docEl = agreementDocEl();
@@ -6042,7 +6049,10 @@ function rulesModal(){ modal((m, close) => m.append(agreementDocEl(),
 async function adminAgreements(p){
   p.append(h("div",{class:"note",text:"Loading signatures…"}));
   let sigs = {};
-  try{ (await getDocs(collection(db, "signatures"))).docs.forEach(d => { sigs[d.id] = d.data(); }); }
+  try{ (await getDocs(collection(db, "signatures"))).docs.forEach(d => { sigs[d.id] = d.data(); });
+    // Signatures saved under a linked old account count for the account it's linked to.
+    const al = (S.config && S.config.aliases) || {};
+    Object.keys(sigs).forEach(id => { const to = realUid(id); if (to !== id && (!sigs[to] || (sigs[id].at || 0) > (sigs[to].at || 0))) sigs[to] = Object.assign({}, sigs[id], {_from:id}); }); }
   catch(e){ p.innerHTML = ""; p.append(h("div",{class:"err",text:"Couldn't load: " + errMsg(e)})); return; }
   p.innerHTML = "";
   const ms = Object.keys(S.members).filter(u => !isBanned(u) && !isOwnerUid(u));
@@ -6056,7 +6066,7 @@ async function adminAgreements(p){
     h("button",{class:"btn small ghost",style:{marginBottom:"12px"},onclick:rulesModal}, "📜 Read the agreement"));
   ms.forEach(u => { const g = sigs[u];
     const btn = signed(u) && !ok(u) ? h("button",{class:"btn small", onclick:async e => { e.target.disabled = true;
-      try{ await updateDoc(doc(db, "signatures", u), {approved:RULES_V}); e.target.replaceWith(h("span",{class:"agok",text:"✅ Approved"})); }
+      try{ await updateDoc(doc(db, "signatures", g._from || u), {approved:RULES_V}); e.target.replaceWith(h("span",{class:"agok",text:"✅ Approved"})); }
       catch(err){ e.target.disabled = false; toast("Couldn't save: " + errMsg(err)); } }}, "Approve") : null;
     p.append(h("div",{class:"agcard" + (signed(u) ? "" : " no")},
       h("div",{class:"agtop"}, avatar(u, "sm", true), h("b",{text:nickOf(u)}),
@@ -6066,7 +6076,7 @@ async function adminAgreements(p){
         g.sigId ? h("span",null, "ID: ", h("b",{text:g.sigId})) : null,
         h("button",{class:"linkbtn",style:{float:"none"},onclick:() => printAgreement(g)}, "Copy (PDF)"),
         g.redo ? h("span",{class:"agredo",text:"⏳ Asked to fix " + (g.redoPart === "all" || !g.redoPart ? "everything" : String(g.redoPart).split(",").join(" + "))}) : null,
-        h("button",{class:"linkbtn",style:{float:"none"},onclick:() => askResign(u, p)}, g.redo ? "Change" : "Ask to fix something")) : null,
+        h("button",{class:"linkbtn",style:{float:"none"},onclick:() => askResign(g._from || u, p)}, g.redo ? "Change" : "Ask to fix something")) : null,
       signed(u) ? h("div",{class:"agdoc"},
         h("div",{class:"agsig",text:"“" + (g.typed || "") + "”"}),
         g.img ? h("img",{class:"agimg", src:g.img, alt:"Signature of " + nickOf(u)}) : null) : null)); });
