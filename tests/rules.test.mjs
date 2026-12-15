@@ -325,6 +325,8 @@ await t("members can't list signatures", assertFails(getDocs(collection(as("bob"
 await t("can't sign for someone else", assertFails(setDoc(doc(as("bob"), "signatures/alice"), sig("bob"))));
 await t("a big signature picture is accepted", assertSucceeds(setDoc(doc(as("alice"), "signatures/alice"), sig("alice", { img: "data:image/jpeg;base64," + "A".repeat(150000) }))));
 await t("signature picture can't be gigantic", assertFails(setDoc(doc(as("alice"), "signatures/alice"), sig("alice", { img: "data:image/jpeg;base64," + "A".repeat(210000) }))));
+await t("a linked old account (no member record) can still save its own signature", assertSucceeds(setDoc(doc(as("oldacct"), "signatures/oldacct"), sig("oldacct"))));
+await t("but not someone else's", assertFails(setDoc(doc(as("oldacct"), "signatures/alice"), sig("oldacct"))));
 await t("signature must be a picture", assertFails(setDoc(doc(as("bob"), "signatures/bob"), sig("bob", { img: "javascript:alert(1)" }))));
 await t("signature can't have extra fields", assertFails(setDoc(doc(as("bob"), "signatures/bob"), sig("bob", { approved: 3 }))));
 await t("member can't approve themselves", assertFails(updateDoc(doc(as("alice"), "signatures/alice"), { approved: 3 })));

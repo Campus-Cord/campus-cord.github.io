@@ -193,7 +193,7 @@ service cloud.firestore {
     // Signed member agreements (with a drawn signature). Only the owner and the signer can read them.
     match /signatures/{uid} {
       allow read: if isOwner() || (signedIn() && uid == request.auth.uid);
-      allow create, update: if signedIn() && uid == request.auth.uid && isMember()
+      allow create, update: if signedIn() && uid == request.auth.uid && notBanned()
         && request.resource.data.keys().hasOnly(['v', 'at', 'nick', 'typed', 'img', 'fullName', 'sigId'])
         && request.resource.data.fullName is string && request.resource.data.fullName.size() <= 60
         && request.resource.data.sigId is string && request.resource.data.sigId.size() <= 24
